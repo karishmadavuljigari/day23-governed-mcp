@@ -14,6 +14,11 @@ class AppConfig:
     max_rows: int
     query_timeout_seconds: int
     cache_ttl_seconds: int
+    entra_tenant_id: str
+    entra_api_audience: str
+    entra_employee_object_id: str
+    entra_admin_object_id: str
+    mcp_resource_server_url: str
 
 
 def read_positive_integer(name: str, default: int, maximum: int) -> int:
@@ -27,9 +32,18 @@ def read_positive_integer(name: str, default: int, maximum: int) -> int:
         raise ValueError(f"{name} must be an integer")
 
     if value < 1 or value > maximum:
-        raise ValueError(
-            f"{name} must be between 1 and {maximum}"
-        )
+        raise ValueError(f"{name} must be between 1 and {maximum}")
+
+    return value
+
+
+def read_required_string(name: str) -> str:
+    """Read a required non-empty environment variable."""
+
+    value = os.getenv(name, "").strip()
+
+    if not value:
+        raise ValueError(f"{name} must be configured")
 
     return value
 
@@ -45,6 +59,17 @@ def load_config() -> AppConfig:
         ),
         cache_ttl_seconds=read_positive_integer(
             "CACHE_TTL_SECONDS", 60, 300
+        ),
+        entra_tenant_id=read_required_string("ENTRA_TENANT_ID"),
+        entra_api_audience=read_required_string("ENTRA_API_AUDIENCE"),
+        entra_employee_object_id=read_required_string(
+            "ENTRA_EMPLOYEE_OBJECT_ID"
+        ),
+        entra_admin_object_id=read_required_string(
+            "ENTRA_ADMIN_OBJECT_ID"
+        ),
+        mcp_resource_server_url=read_required_string(
+            "MCP_RESOURCE_SERVER_URL"
         ),
     )
 

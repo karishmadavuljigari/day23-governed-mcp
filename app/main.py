@@ -3,6 +3,7 @@ import json
 import logging
 import time
 
+from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver import MCPServer
 
 from app.audit import audit_query
@@ -19,7 +20,8 @@ from app.connectors.snowflake_connector import (
     create_snowflake_connection,
     fetch_leave_summary,
 )
-from app.demo_identity import load_demo_user
+from app.entra_auth import EntraTokenVerifier
+from app.entra_identity import get_authenticated_user
 
 logging.basicConfig(level=logging.INFO)
 
@@ -29,6 +31,15 @@ server = MCPServer(
         "Provides governed, read-only leave summary queries "
         "from Snowflake and Databricks. "
         "Only fixed query types are supported."
+    ),
+    token_verifier=EntraTokenVerifier(),
+    auth=AuthSettings(
+        issuer_url=(
+            f"https://sts.windows.net/{settings.entra_tenant_id}/"
+        ),
+        required_scopes=["access_as_user"],
+        resource_server_url=settings.mcp_resource_server_url,
+        validate_token_resource=False,
     ),
 )
 
@@ -45,7 +56,7 @@ cache = UserScopedCache(
     ),
 )
 def get_leave_summary() -> str:
-    user = load_demo_user()
+    user = get_authenticated_user()
     query_type = "own_leave_summary"
     started_at = time.perf_counter()
 
@@ -150,7 +161,7 @@ def get_leave_summary() -> str:
     ),
 )
 def get_leave_summary_databricks() -> str:
-    user = load_demo_user()
+    user = get_authenticated_user()
     query_type = "own_leave_summary"
     started_at = time.perf_counter()
 
@@ -248,4 +259,9 @@ def get_leave_summary_databricks() -> str:
 
 
 if __name__ == "__main__":
-    server.run(transport="stdio")
+    server.run(
+        transport="streamable-http",
+        host="127.0.0.1",
+        port=8002,
+        streamable_http_path="/mcp",
+    )

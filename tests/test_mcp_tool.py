@@ -45,6 +45,11 @@ def test_leave_summary_returns_snowflake_data(monkeypatch):
 
     fake_connection = FakeConnection()
 
+    monkeypatch.setattr(
+        "app.main.get_authenticated_user",
+        lambda: UserContext(user_id="EMP001", role="employee"),
+    )
+
     expected_rows = [
         ("EMP001", "EARNED", 4, 16),
         ("EMP001", "SICK", 2, 8),
@@ -99,7 +104,7 @@ def test_unauthorized_user_is_blocked_before_snowflake(monkeypatch):
     )
 
     monkeypatch.setattr(
-        "app.main.load_demo_user",
+        "app.main.get_authenticated_user",
         lambda: unauthorized_user,
     )
 
@@ -126,6 +131,11 @@ def test_databricks_leave_summary_returns_data(monkeypatch):
             self.closed = True
 
     fake_connection = FakeConnection()
+
+    monkeypatch.setattr(
+        "app.main.get_authenticated_user",
+        lambda: UserContext(user_id="EMP001", role="employee"),
+    )
 
     expected_rows = [
         ("EMP001", "EARNED", 4, 16),
@@ -178,7 +188,7 @@ def test_unauthorized_user_is_blocked_before_databricks(monkeypatch):
     )
 
     monkeypatch.setattr(
-        "app.main.load_demo_user",
+        "app.main.get_authenticated_user",
         lambda: unauthorized_user,
     )
 
