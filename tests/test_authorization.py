@@ -27,3 +27,9 @@ def test_manager_can_access_team_leave():
     user = UserContext("MGR001", "manager")
 
     authorize_query(user, "team_leave_summary")
+
+def test_employee_cannot_access_team_leave():
+    user = UserContext("EMP001", "employee")
+
+    with pytest.raises(PermissionError):
+        authorize_query(user, "team_leave_summary")

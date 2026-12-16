@@ -10,3 +10,4 @@ ruff==0.17.6
 PyJWT==2.15.1
 cryptography==50.0.2
 requests==2.34.2
+msal==1.40.0
