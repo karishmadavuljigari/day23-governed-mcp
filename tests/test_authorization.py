@@ -33,3 +33,9 @@ def test_employee_cannot_access_team_leave():
 
     with pytest.raises(PermissionError):
         authorize_query(user, "team_leave_summary")
+
+def test_employee_cannot_access_unknown_query_type():
+    user = UserContext("EMP001", "employee")
+
+    with pytest.raises(PermissionError):
+        authorize_query(user, "export_all_employee_records")

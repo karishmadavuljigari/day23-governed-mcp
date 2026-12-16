@@ -26,6 +26,9 @@ def audit_query(
     if not audit_key:
         raise ValueError("AUDIT_HMAC_KEY is not configured")
 
+    if len(audit_key.encode("utf-8")) < 32:
+        raise ValueError("AUDIT_HMAC_KEY must be at least 32 bytes")
+
     audit_user = hmac.new(
         audit_key.encode("utf-8"),
         user_id.encode("utf-8"),

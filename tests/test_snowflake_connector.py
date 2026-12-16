@@ -4,6 +4,7 @@ import pytest
 
 from app.connectors.snowflake_connector import (
     LEAVE_SUMMARY_SQL,
+    create_snowflake_connection,
     fetch_leave_summary,
 )
 
@@ -51,3 +52,14 @@ def test_snowflake_rejects_excessive_row_limit():
         )
 
     connection.cursor.assert_not_called()
+
+def test_snowflake_connection_uses_configured_login_timeout(monkeypatch):
+    from app.config import settings
+    from app.connectors import snowflake_connector
+
+    mock_connect = MagicMock(return_value=MagicMock())
+    monkeypatch.setattr(snowflake_connector.snowflake.connector, "connect", mock_connect)
+
+    create_snowflake_connection()
+
+    assert mock_connect.call_args.kwargs["login_timeout"] == settings.login_timeout_seconds

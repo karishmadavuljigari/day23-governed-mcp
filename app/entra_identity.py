@@ -22,11 +22,7 @@ def map_entra_claims(claims: dict) -> UserContext:
     ):
         raise PermissionError("Invalid Entra roles")
 
-    recognized_roles = {
-        role
-        for role in roles
-        if role in {"HR.Employee", "HR.Manager", "HR.Admin"}
-    }
+    recognized_roles = set(roles)
 
     if object_id.lower() == settings.entra_employee_object_id.lower():
         if recognized_roles != {"HR.Employee"}:

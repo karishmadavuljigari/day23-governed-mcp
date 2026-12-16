@@ -3,6 +3,8 @@ import os
 import snowflake.connector
 from dotenv import load_dotenv
 
+from app.config import settings
+
 load_dotenv()
 
 LEAVE_SUMMARY_SQL = """
@@ -38,7 +40,7 @@ def create_snowflake_connection():
         authenticator="SNOWFLAKE_JWT",
         paramstyle="qmark",
         query_timeout=10,
-        login_timeout=10,
+        login_timeout=settings.login_timeout_seconds,
     )
 
 

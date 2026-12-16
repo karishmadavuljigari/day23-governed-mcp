@@ -15,6 +15,12 @@ class UserScopedCache:
     ) -> str:
         return f"{user_id}:{query_type}:{sorted(parameters.items())}"
 
+    def _remove_expired(self) -> None:
+        now = time.time()
+        expired_keys = [key for key, (expires_at, _) in self._store.items() if now >= expires_at]
+        for key in expired_keys:
+            del self._store[key]
+
     def get(
         self,
         user_id: str,
@@ -42,6 +48,7 @@ class UserScopedCache:
         parameters: dict,
         value: Any,
     ) -> None:
+        self._remove_expired()
         key = self._make_key(user_id, query_type, parameters)
         expires_at = time.time() + self.ttl_seconds
         self._store[key] = (expires_at, value)

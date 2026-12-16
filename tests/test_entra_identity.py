@@ -61,3 +61,41 @@ def test_admin_cannot_claim_employee_role():
 
     with pytest.raises(PermissionError):
         map_entra_claims(claims)
+
+def test_missing_object_id_is_rejected():
+    claims = {
+        "roles": ["HR.Employee"],
+    }
+
+    with pytest.raises(PermissionError):
+        map_entra_claims(claims)
+
+
+def test_roles_as_string_are_rejected():
+    claims = {
+        "oid": settings.entra_employee_object_id,
+        "roles": "HR.Employee",
+    }
+
+    with pytest.raises(PermissionError):
+        map_entra_claims(claims)
+
+
+def test_employee_cannot_claim_multiple_roles():
+    claims = {
+        "oid": settings.entra_employee_object_id,
+        "roles": ["HR.Employee", "HR.Admin"],
+    }
+
+    with pytest.raises(PermissionError):
+        map_entra_claims(claims)
+
+
+
+def test_employee_with_unexpected_extra_role_is_rejected():
+    claims = {
+        "oid": settings.entra_employee_object_id,
+        "roles": ["HR.Employee", "Unexpected.Role"],
+    }
+    with pytest.raises(PermissionError):
+        map_entra_claims(claims)

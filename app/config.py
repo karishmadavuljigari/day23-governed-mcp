@@ -13,6 +13,7 @@ class AppConfig:
     app_env: str
     max_rows: int
     query_timeout_seconds: int
+    login_timeout_seconds: int
     cache_ttl_seconds: int
     entra_tenant_id: str
     entra_api_audience: str
@@ -56,6 +57,9 @@ def load_config() -> AppConfig:
         max_rows=read_positive_integer("MAX_ROWS", 100, 100),
         query_timeout_seconds=read_positive_integer(
             "QUERY_TIMEOUT_SECONDS", 10, 30
+        ),
+        login_timeout_seconds=read_positive_integer(
+            "LOGIN_TIMEOUT_SECONDS", 10, 30
         ),
         cache_ttl_seconds=read_positive_integer(
             "CACHE_TTL_SECONDS", 60, 300

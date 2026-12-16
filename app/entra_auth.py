@@ -41,7 +41,11 @@ class EntraTokenVerifier:
     async def verify_token(self, token: str) -> AccessToken | None:
         """Return verified token information, or reject the token."""
 
-        if not token:
+        if not isinstance(token, str) or not token:
+            return None
+
+        if len(token) > 16 * 1024:
+            logger.warning("Entra access token rejected: input exceeds size limit.")
             return None
 
         try:
