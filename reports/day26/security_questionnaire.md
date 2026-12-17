@@ -1,14 +1,14 @@
-\# Day 26 - Customer Security Questionnaire
+# Day 26 - Customer Security Questionnaire
 
 
 
-\## System
+## System
 
 Day 23 Governed MCP Server
 
 
 
-\## Assessment basis
+## Assessment basis
 
 Answers reflect the current implementation and available automated test evidence. They do not represent an independent certification or completed penetration test.
 
@@ -52,26 +52,49 @@ Answers reflect the current implementation and available automated test evidence
 
 
 
-\## Automated validation evidence
+## Automated validation evidence
 
-\- Full pytest suite: 45 passed.
-
-\- Ruff: All checks passed.
-
-\- Entra authentication and identity tests.
-
-\- Authorization and cache-isolation tests.
-
-\- SQL injection and Snowflake connector tests.
-
-\- Audit logging tests.
+* Full pytest suite: 45 passed.
+* Ruff: All checks passed.
+* Entra authentication and identity tests.
+* Authorization and cache-isolation tests.
+* SQL injection and Snowflake connector tests.
+* Audit logging tests.
 
 
 
-\## Important limitations
+## Important limitations
 
-\- The 25 attack scenarios were documented and mapped to controls, but not all were executed as live natural-language attacks.
+* The 25 attack scenarios were documented and mapped to controls, but not all were executed as live natural-language attacks.
+* The service is a governed MCP data-access layer, not a conversational LLM application.
+* This questionnaire describes the tested project implementation only. It is not a claim of regulatory compliance or independent security certification.
 
-\- The service is a governed MCP data-access layer, not a conversational LLM application.
+## Additional Security Validation
 
-\- This questionnaire describes the tested project implementation only. It is not a claim of regulatory compliance or independent security certification.
+
+
+- Unauthenticated MCP request: HTTP 401 Unauthorized.
+
+- MCP tool inventory: two read-only leave-summary tools; no declared employee ID or arbitrary SQL input parameters.
+
+- Entra identity regression tests: 9 passed.
+
+- Authorization regression tests: 6 passed.
+
+- Entra token validation tests: 7 passed.
+
+- Full regression suite: 45 passed.
+
+- Ruff: All checks passed.
+
+
+
+These results are automated control-validation evidence. They do not mean that all 25 selected natural-language attack prompts were executed. Token-size validation applies to token inputs; a general MCP request-body size limit has not been established.
+
+
+
+### Assessment boundary
+
+
+
+The assessment covers the current governed MCP service and its implemented controls. It does not establish protection for hypothetical document-search, ticketing, patient-data, customer-contact, or conversational LLM capabilities that are not part of this application.
