@@ -31,3 +31,5 @@ __pycache__/
 Thumbs.db
 # Snowflake key directory
 keys/
+# Runtime audit logs
+logs/

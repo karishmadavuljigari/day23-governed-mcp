@@ -15,6 +15,7 @@ class AppConfig:
     query_timeout_seconds: int
     login_timeout_seconds: int
     cache_ttl_seconds: int
+    cache_max_entries: int
     entra_tenant_id: str
     entra_api_audience: str
     entra_employee_object_id: str
@@ -63,6 +64,9 @@ def load_config() -> AppConfig:
         ),
         cache_ttl_seconds=read_positive_integer(
             "CACHE_TTL_SECONDS", 60, 300
+        ),
+        cache_max_entries=read_positive_integer(
+            "CACHE_MAX_ENTRIES", 1000, 1000
         ),
         entra_tenant_id=read_required_string("ENTRA_TENANT_ID"),
         entra_api_audience=read_required_string("ENTRA_API_AUDIENCE"),

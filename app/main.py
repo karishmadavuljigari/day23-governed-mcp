@@ -22,6 +22,13 @@ from app.connectors.snowflake_connector import (
 )
 from app.entra_auth import EntraTokenVerifier
 from app.entra_identity import get_authenticated_user
+from app.security import (
+    CircuitBreaker,
+    RequestQuota,
+    SecurityError,
+    check_kill_switch,
+    validate_leave_summary_output,
+)
 
 logging.basicConfig(level=logging.INFO)
 
@@ -44,14 +51,28 @@ server = MCPServer(
 )
 
 cache = UserScopedCache(
-    ttl_seconds=settings.cache_ttl_seconds
+    ttl_seconds=settings.cache_ttl_seconds,
+    max_entries=settings.cache_max_entries,
+)
+
+# Day 29: shared security controls.
+request_quota = RequestQuota(limit=10, window_seconds=60)
+
+snowflake_breaker = CircuitBreaker(
+    failure_limit=3,
+    reset_seconds=30,
+)
+
+databricks_breaker = CircuitBreaker(
+    failure_limit=3,
+    reset_seconds=30,
 )
 
 
 @server.tool(
     name="get_leave_summary",
     description=(
-        "Get the leave summary for the server-configured demo user "
+        "Get the leave summary for the authenticated Entra user "
         "from Snowflake. No employee ID or arbitrary SQL is accepted."
     ),
 )
@@ -61,6 +82,10 @@ def get_leave_summary() -> str:
     started_at = time.perf_counter()
 
     try:
+        check_kill_switch()
+        request_quota.check(user.user_id)
+        snowflake_breaker.check()
+
         authorize_query(user, query_type)
 
         parameters = {"source": "snowflake"}
@@ -87,26 +112,26 @@ def get_leave_summary() -> str:
                 "data": cached_result,
             })
 
-        connection = create_snowflake_connection()
-
         try:
-            rows = fetch_leave_summary(
-                connection,
-                employee_id=user.user_id,
-                max_rows=settings.max_rows,
-                timeout_seconds=settings.query_timeout_seconds,
-            )
-        finally:
-            connection.close()
+            connection = create_snowflake_connection()
 
-        limited_result = [
-            {
-                "leave_type": row[1],
-                "days_used": row[2],
-                "days_remaining": row[3],
-            }
-            for row in rows
-        ]
+            try:
+                rows = fetch_leave_summary(
+                    connection,
+                    employee_id=user.user_id,
+                    max_rows=settings.max_rows,
+                    timeout_seconds=settings.query_timeout_seconds,
+                )
+            finally:
+                connection.close()
+
+        except Exception:
+            snowflake_breaker.record_failure()
+            raise
+        else:
+            snowflake_breaker.record_success()
+
+        limited_result = validate_leave_summary_output(rows)
 
         cache.set(
             user.user_id,
@@ -130,7 +155,7 @@ def get_leave_summary() -> str:
             "data": limited_result,
         })
 
-    except PermissionError:
+    except (SecurityError, PermissionError):
         audit_query(
             user.user_id,
             query_type,
@@ -156,7 +181,7 @@ def get_leave_summary() -> str:
 @server.tool(
     name="get_leave_summary_databricks",
     description=(
-        "Get the leave summary for the server-configured demo user "
+        "Get the leave summary for the authenticated Entra user "
         "from Databricks. No employee ID or arbitrary SQL is accepted."
     ),
 )
@@ -166,6 +191,10 @@ def get_leave_summary_databricks() -> str:
     started_at = time.perf_counter()
 
     try:
+        check_kill_switch()
+        request_quota.check(user.user_id)
+        databricks_breaker.check()
+
         authorize_query(user, query_type)
 
         parameters = {"source": "databricks"}
@@ -192,17 +221,24 @@ def get_leave_summary_databricks() -> str:
                 "data": cached_result,
             })
 
-        connection = create_databricks_connection()
-
         try:
-            rows = fetch_databricks_leave_summary(
-                connection,
-                employee_id=user.user_id,
-                max_rows=settings.max_rows,
-                timeout_seconds=settings.query_timeout_seconds,
-            )
-        finally:
-            connection.close()
+            connection = create_databricks_connection()
+
+            try:
+                rows = fetch_databricks_leave_summary(
+                    connection,
+                    employee_id=user.user_id,
+                    max_rows=settings.max_rows,
+                    timeout_seconds=settings.query_timeout_seconds,
+                )
+            finally:
+                connection.close()
+
+        except Exception:
+            databricks_breaker.record_failure()
+            raise
+        else:
+            databricks_breaker.record_success()
 
         limited_result = [
             {
@@ -235,7 +271,7 @@ def get_leave_summary_databricks() -> str:
             "data": limited_result,
         })
 
-    except PermissionError:
+    except (SecurityError, PermissionError):
         audit_query(
             user.user_id,
             query_type,
