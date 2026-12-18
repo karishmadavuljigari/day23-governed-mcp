@@ -1,389 +1,322 @@
+# Governed MCP Tool — Snowflake and Databricks
 
-
-\# Governed MCP Tool — Snowflake and Databricks
-
-
-
-\## 1. Project overview
-
-
+## 1. Project overview
 
 This project demonstrates a governed, read-only Model Context Protocol (MCP) server that retrieves employee leave-summary data from Snowflake and Databricks.
 
+The project evolved from a database-connected MCP prototype into an Entra-authenticated, security-hardened MCP service.
 
+Key capabilities include:
 
-The implementation includes:
+- Microsoft Entra ID authentication and JWT validation.
+- Employee and HR administrator identity and role mapping.
+- Role-based authorization before database access.
+- Fixed, read-only Snowflake and Databricks query tools.
+- Parameterized SQL, row limits and query timeouts.
+- User-scoped caching.
+- Request quotas and circuit breakers.
+- Global kill switch.
+- Database output validation and minimal responses.
+- HMAC-pseudonymized, hash-chained audit logging.
+- Automated security, authorization and integration tests.
 
-\- Role-based authorization before database access.
+**Implementation status:** The MCP server uses Streamable HTTP transport. Both database integrations and the Entra authentication flow have been implemented and tested. Automated tests and security checks are included in the repository.
 
-\- Snowflake key-pair authentication.
+## 2. Technology stack
 
-\- Databricks OAuth machine-to-machine authentication using restricted-query scope.
+- Python 3.12
+- MCP SDK 2.3.0
+- Uvicorn (server runtime)
+- Snowflake Python Connector
+- Databricks SQL Connector and SDK
+- Microsoft Entra ID
+- PyJWT and cryptography for token verification
+- MSAL for Entra client authentication
+- Pydantic
+- python-dotenv
+- Requests
+- pytest
+- Ruff
+- openpyxl for the ROI workbook
 
-\- Fixed SQL query templates and bound parameters.
+## 3. Available MCP tools
 
-\- Maximum row limits and query timeouts.
+### `get_leave_summary`
 
-\- User-scoped caching.
+Retrieves the authenticated employee's leave summary from Snowflake.
 
-\- Pseudonymized audit logging.
+### `get_leave_summary_databricks`
 
-\- Minimal MCP tool responses.
-
-\- Automated security and connector tests.
-
-
-
-\*\*Implementation status:\*\* Both Snowflake and Databricks have been connected and tested against live sandbox workspaces. Both MCP tools return the expected synthetic leave-summary records.
-
-
-
-\## 2. Technology stack
-
-
-
-\- Python 3.12
-
-\- MCP SDK
-
-\- Snowflake Python Connector
-
-\- Databricks SQL Connector
-
-\- Databricks OAuth
-
-\- Pydantic
-
-\- python-dotenv
-
-\- pytest
-
-\- Ruff
-
-\- openpyxl
-
-
-
-\## 3. Available MCP tools
-
-
-
-\### `get\_leave\_summary`
-
-
-
-Retrieves the configured demo user's leave summary from Snowflake.
-
-
-
-\### `get\_leave\_summary\_databricks`
-
-
-
-Retrieves the configured demo user's leave summary from Databricks.
-
-
+Retrieves the authenticated employee's leave summary from Databricks.
 
 Both tools:
 
-\- Accept no employee ID or arbitrary SQL from the caller.
+- Accept no employee ID or arbitrary SQL from the caller.
+- Obtain the caller from the verified MCP authentication context.
+- Map the Entra Object ID and assigned application role to an internal identity.
+- Check the global kill switch, request quota, circuit breaker and authorization before database access.
+- Use fixed query templates and bound SQL parameters.
+- Apply configured row limits and query timeouts.
+- Use identity-scoped caching.
+- Validate database output before returning it.
+- Return only leave type, days used and days remaining.
+- Record audit events for allowed, denied and failed requests.
 
-\- Apply authorization before opening a database connection.
+The current tools expose own-leave summaries only. Team and company permissions are defined in the authorization layer but do not yet have separate MCP query tools.
 
-\- Use the configured demo identity.
+## 4. Architecture and access control
 
-\- Return only leave type, days used, and days remaining.
+### Request flow
 
-\- Use user-scoped caching and audit logging.
+1. The client obtains an access token through Microsoft Entra ID.
+2. The MCP authentication layer verifies the token using Microsoft's public signing keys.
+3. Token validation checks the RS256 signature, tenant-specific issuer, configured audience, expiry and required `access_as_user` delegated scope.
+4. The verified Entra Object ID and application role are mapped to an internal employee identity.
+5. The server checks the global kill switch, request quota and relevant database circuit breaker.
+6. Role-based authorization is checked before database access.
+7. The user-scoped cache is checked.
+8. On a cache miss, the appropriate database connection executes a fixed, parameterized query.
+9. The database result is validated and reduced to the permitted output fields.
+10. The result is cached and an audit event is recorded.
 
+### Identity and role mapping
 
+| Entra identity | Required application role | Internal identity |
+|---|---|---|
+| Configured employee Object ID | `HR.Employee` | `EMP001` / employee |
+| Configured admin Object ID | `HR.Admin` | `EMP002` / hr_admin |
 
-\## 4. Architecture and access control
+The application rejects missing identities, unexpected roles and unrecognized Object IDs.
 
-
-
-The request flow is:
-
-
-
-1\. Load the server-configured demo identity.
-
-2\. Check the user's role and query permission.
-
-3\. Check the user-scoped cache.
-
-4\. Open the appropriate read-only database connection on a cache miss.
-
-5\. Execute a fixed, parameterized query.
-
-6\. Return only the required fields.
-
-7\. Cache the result and write an audit event.
-
-
-
-\### Access rules
-
-
+### Access rules
 
 | Role | Own leave | Team leave | Company leave |
-
 |---|---|---|---|
-
 | Employee | Allowed | Denied | Denied |
-
 | Manager | Allowed | Allowed | Denied |
-
 | HR administrator | Allowed | Allowed | Allowed |
 
+The current MCP tools expose own-leave summaries only. Team and company permissions are defined in the authorization layer but do not yet have separate MCP query tools. The configured Entra identity mapping currently documents the employee and HR administrator identities.
 
+## 5. Database security
 
-The current MCP tools expose own-leave summaries only. Team and company permissions are defined in the authorization layer but do not yet have separate MCP query tools.
+The database integrations use fixed, read-only query paths rather than accepting arbitrary SQL from MCP callers.
 
+- Snowflake and Databricks connections use configured service credentials.
+- Database queries use fixed SQL templates and bound parameters.
+- The authenticated employee identity determines which employee's leave data can be retrieved.
+- Query results are subject to configured row limits and timeouts.
+- Database output is validated before it is returned to the MCP client.
+- Database credentials and private keys must be stored outside source control.
 
+The current MCP tools expose only the authenticated user's own leave summary. Separate team and company-level query tools remain future improvements.
 
-\## 5. Database security
+## 6. Security controls
 
+### Authentication and authorization
 
+- Microsoft Entra ID access-token verification.
+- RS256 signature verification using Microsoft's public signing keys.
+- Tenant, issuer, audience, expiry and delegated-scope validation.
+- Explicit employee and HR administrator identity mapping.
+- Role-based authorization before database access.
 
-\### Snowflake
+### Database and data protection
 
+- Fixed SQL query templates and bound parameters.
+- Read-only database service identities.
+- Maximum configured row limit.
+- Configured query timeout.
+- User-scoped cache keys containing identity, query type and parameters.
+- Minimal validated tool responses.
 
+### Runtime guardrails
 
-\- RSA key-pair authentication.
+- Global kill switch controlled by `GLOBAL_KILL_SWITCH`.
+- Per-user quota: 10 requests per 60-second rolling window.
+- Separate Snowflake and Databricks circuit breakers.
+- Circuit breakers open after 3 consecutive dependency failures and allow another attempt after 30 seconds.
+- Database output validation rejects malformed rows, invalid leave types and invalid numeric values.
 
-\- Dedicated service user: `DAY23\_MCP\_SERVICE`.
+### Audit logging
 
-\- Dedicated read-only role: `DAY23\_READONLY\_ROLE`.
+- HMAC-SHA256 pseudonymization of employee identifiers.
+- Audit events record timestamp, query type, outcome, row count and duration.
+- SHA-256 hash chaining links audit events.
+- `verify_audit_log()` detects changes to existing events and broken hash chains.
+- Audit events are appended to JSONL files and flushed to disk.
 
-\- SELECT access to the synthetic leave-summary table.
+### Security limitations
 
-\- Bound query parameters and a configured row limit.
+- Request quotas and circuit breakers are in-memory and process-local.
+- The global kill switch is environment-variable based and requires operational configuration.
+- The audit trail is tamper-evident, not immutable. Production requires remote or immutable access-controlled storage.
+- The text input validator is a tested helper; current MCP tools do not accept free-text arguments.
+- Circuit-breaker recovery does not implement an exclusive half-open probe.
+- The current cache is in-memory and does not provide distributed cache coordination.
 
+## 7. Local setup
 
+### Requirements
 
-\### Databricks
+- Python 3.12
+- Access to the configured Microsoft Entra tenant.
+- Snowflake sandbox credentials and private key.
+- Databricks service-principal credentials.
 
-
-
-\- Dedicated service principal: `day23-governed-mcp`.
-
-\- OAuth machine-to-machine authentication.
-
-\- Restricted-query OAuth scope.
-
-\- SELECT-only access to the synthetic leave-summary table.
-
-\- Bound query parameters and statement timeout.
-
-
-
-Credentials and private keys are stored locally in `.env` and the `keys` directory. They must never be committed to Git.
-
-
-
-\## 6. Security controls
-
-
-
-\- Authorization before database connection.
-
-\- Fixed SQL query templates.
-
-\- Bound SQL parameters to prevent injection.
-
-\- Employee ID validation.
-
-\- Maximum row limit of 100.
-
-\- Query timeout bounded to 30 seconds.
-
-\- User-scoped cache keys.
-
-\- Cache TTL bounded to 300 seconds.
-
-\- HMAC-based pseudonymous user references in audit logs.
-
-\- Minimal returned fields.
-
-\- Read-only database service identities.
-
-
-
-\## 7. Local setup
-
-
+### Install dependencies
 
 Create and activate a virtual environment:
 
-
-
 ```cmd
-
 python -m venv .venv
-
-.venv\\Scripts\\activate
-
+.venv\Scripts\activate
 ```
 
-
-
-Install dependencies:
-
-
+Install project dependencies:
 
 ```cmd
-
 pip install -r requirements.txt
-
 ```
-
-
 
 Create the local environment file:
 
-
-
 ```cmd
-
 copy .env.example .env
-
 ```
 
+Configure the required application, database and Entra settings in `.env`.
 
+Important configuration variables include:
 
-Configure the required sandbox credentials and settings in `.env`.
+- `ENTRA_TENANT_ID`
+- `ENTRA_API_AUDIENCE`
+- `ENTRA_EMPLOYEE_OBJECT_ID`
+- `ENTRA_ADMIN_OBJECT_ID`
+- `MCP_RESOURCE_SERVER_URL`
+- `AUDIT_HMAC_KEY`
+- `GLOBAL_KILL_SWITCH`
 
+The audit HMAC key must contain at least 32 bytes.
 
+Snowflake also requires its configured private key file. Databricks requires valid service-principal credentials.
 
-Snowflake also requires the private key file at the configured path.
+Never commit `.env`, private keys or client secrets to Git.
 
+## 8. Run the MCP server
 
-
-Never commit `.env`, private keys, or client secrets.
-
-
-
-\## 8. Run the MCP server
-
-
-
-From the project directory:
-
-
+From the project directory, activate the virtual environment and run:
 
 ```cmd
-
 python -m app.main
-
 ```
 
+The server uses MCP Streamable HTTP transport.
 
+**Local MCP endpoint:**
 
-The server uses standard input/output (stdio) transport.
+```text
+http://127.0.0.1:8002/mcp
+```
 
+The server binds to `127.0.0.1` on port `8002`.
 
+Clients must authenticate through the configured Microsoft Entra integration and provide an access token with the required `access_as_user` delegated scope.
 
-The current local demo identity is configured through `DEMO\_USER\_ID` and `DEMO\_USER\_ROLE`, defaulting to `EMP001` and `employee`.
+The current identity mapping supports the configured employee and HR administrator identities.
 
+## 9. Run tests and code-quality checks
 
-
-\*\*Important limitation:\*\* This is a server-configured local demo identity, not authenticated per-caller identity propagation. It is suitable for a controlled single-user demonstration, not a production multi-user deployment.
-
-
-
-\## 9. Run tests and code-quality checks
-
-
-
-Run all tests:
-
-
+Run the complete automated test suite:
 
 ```cmd
-
-python -m pytest -v
-
+python -m pytest -q
 ```
 
+Run security-specific tests:
 
+```cmd
+python -m pytest -q tests\test_security.py
+```
+
+Run MCP tool integration tests:
+
+```cmd
+python -m pytest -q tests\test_mcp_tool.py
+```
 
 Run Ruff:
 
-
-
 ```cmd
-
 ruff check .
-
 ```
 
+Check Git whitespace errors:
 
+```cmd
+git diff --check
+```
 
-The completed test suite contains 20 passing tests covering authorization, cache isolation, connector behavior, parameter binding, SQL injection attempts, row limits, timeout validation, and MCP tool behavior.
+### Latest verification results
 
+- **80 automated tests passed** in the completed Day 28–29 test run.
+- Security tests passed.
+- MCP tool tests passed.
+- Ruff reported no linting errors.
+- Git whitespace checks passed.
 
+The automated tests cover authentication and identity mapping, authorization, cache isolation, audit integrity, request quotas, circuit breakers, kill-switch behavior, output validation and MCP tool execution.
 
-Live database queries were also tested separately against both sandbox environments.
+Live database sandbox testing is separate from the automated test count.
 
+## 10. Documentation and ROI
 
+### Project documentation
 
-\## 10. Documentation and ROI
+- `docs/design_note.md` — original architecture, access rules and security design.
+- `docs/lakehouse_note.md` — lakehouse architecture and MCP placement.
+- `reports/day28/` — Day 28 red-team assessment results.
+- `reports/day29/attack_table.md` — security attack scenarios and before/after results.
+- `reports/day29/fix_list.md` — implemented fixes and future improvements.
+- `reports/day29/questionnaire.md` — security and responsible AI questionnaire.
+- `reports/day29/responsible_ai_data_governance_assessment.md` — non-legal assessment covering the EU AI Act, GDPR, India DPDP framework, copyright, licences and bias.
+- `day23_roi_model.xlsx` — editable illustrative ROI model.
+- `create_roi_model.py` — script used to generate the ROI workbook.
 
+ROI assumptions are illustrative and must be replaced with measured business figures before making actual investment decisions.
 
+## 11. Known limitations and future improvements
 
-\- `docs/design\_note.md` — architecture, access rules, security controls, and limitations.
+1. Add separate team and company leave-summary tools with appropriate authorization.
+2. Move quotas and circuit-breaker state to shared infrastructure for multi-instance deployments.
+3. Implement an exclusive half-open circuit-breaker recovery probe.
+4. Move audit records to remote, immutable, access-controlled storage.
+5. Introduce distributed cache coordination and thread-safe cache operations.
+6. Add operational monitoring, alerting and audit-retention policies.
+7. Add automated live integration tests against isolated Snowflake and Databricks sandbox environments.
+8. Review credential rotation, secret management and production deployment settings.
+9. Add prompt-injection controls and testing if an LLM-based agent is introduced in the future.
 
-\- `docs/lakehouse\_note.md` — lakehouse architecture and MCP placement.
+The current server exposes fixed, read-only tools and does not process user prompts through an LLM. Prompt-injection defenses for an LLM agent are therefore not claimed as implemented.
 
-\- `day23\_roi\_model.xlsx` — editable illustrative ROI model.
+## 12. Project status
 
-\- `create\_roi\_model.py` — script used to generate the ROI workbook.
+The repository includes the following implemented capabilities:
 
+- Snowflake and Databricks read-only query integrations.
+- Two registered MCP tools.
+- Microsoft Entra authentication and JWT verification.
+- Employee and HR administrator identity mapping.
+- Role-based authorization.
+- Fixed SQL query templates and parameter binding.
+- User-scoped caching.
+- Request quotas and circuit breakers.
+- Global kill switch.
+- Database output validation and minimal responses.
+- HMAC-pseudonymized, hash-chained audit logging.
+- Day 28 red-team assessment.
+- Day 29 security and responsible AI documentation.
+- 80 passing automated tests in the latest verified run.
+- Ruff checks passing.
 
-
-The ROI assumptions are illustrative and must be replaced with measured business figures before making an actual investment decision.
-
-
-
-\## 11. Known limitations and future improvements
-
-
-
-1\. Replace the server-configured demo identity with verified caller authentication and trusted role claims.
-
-2\. Add authenticated multi-user identity propagation.
-
-3\. Implement separate team and company leave-summary tools with appropriate authorization.
-
-4\. Add live integration tests for both sandbox environments.
-
-5\. Monitor service-principal credential rotation and audit retention.
-
-6\. Add operational monitoring for query failures, latency, and cache behavior.
-
-
-
-\## 12. Project status
-
-
-
-The following are implemented and verified:
-
-
-
-\- Snowflake live connection and parameterized query.
-
-\- Databricks live OAuth M2M connection and parameterized query.
-
-\- Two registered MCP tools.
-
-\- Authorization and user-scoped caching.
-
-\- Pseudonymized audit logging.
-
-\- 20 passing automated tests.
-
-\- Ruff code-quality checks passing.
-
-\- Design note, lakehouse note, and ROI workbook.
+**Deployment status:** Security-hardened learning and demonstration project. Additional operational controls and independent review are required before production deployment.
