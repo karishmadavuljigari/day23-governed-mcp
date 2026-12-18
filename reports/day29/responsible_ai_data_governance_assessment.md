@@ -1,64 +1,64 @@
-# Responsible AI and Data Governance Assessment
+\# Responsible AI and Data Governance Assessment
 
 
 
-**Project:** Governed HR Leave Summary MCP Server
+\*\*Project:\*\* Governed HR Leave Summary MCP Server  
 
-**Assessment date:** 18 December 2026
+\*\*Assessment date:\*\* 18 December 2026  
 
-**Scope:** Employee-specific, read-only leave-summary retrieval using Entra authentication, Snowflake and Databricks.
-
-
-
-## 1. EU AI Act — Preliminary risk assessment
+\*\*Scope:\*\* Employee-specific, read-only leave-summary retrieval using Entra authentication, Snowflake and Databricks.
 
 
 
-**Preliminary assessment: Ordinary-purpose information retrieval; confirm classification against the final intended use.**
+\## 1. EU AI Act (S20) — Preliminary risk assessment
 
 
 
-The current system retrieves an authenticated employee's own leave summary. It does not recruit, rank, evaluate, promote, terminate, monitor employee performance or make employment decisions.
+\*\*Preliminary classification:\*\* Based on its current purpose, this system does not appear to fall within the high-risk employment use cases listed in Annex III. Its status and classification should be confirmed against the final intended use.
 
 
 
-The EU AI Act identifies certain recruitment, worker-management and employment decision systems as high-risk under Annex III. If this project is extended to evaluate employees, monitor performance or influence employment decisions, its classification must be reassessed.
+The system retrieves an authenticated employee's own leave summary. It does not recruit, rank, evaluate, promote, terminate, monitor performance or make employment decisions.
 
 
 
-The high-risk Annex III obligations are currently scheduled to apply from 2 December 2027 under the updated implementation timeline. Other applicable obligations, including AI literacy, should also be considered.
+The EU AI Act identifies certain recruitment, worker-management and employment decision systems as high-risk. If this project is extended to evaluate employees, monitor performance or influence employment decisions, its classification must be reassessed. Applicable requirements, including AI literacy, should also be considered.
 
 
 
-## 2. GDPR — Personal data protection
+\## 2. GDPR (S21) — Personal data protection
 
 
 
-Employee identifiers and leave records are personal data. Sick-leave information may also reveal health-related information and require additional protection.
+Employee identifiers and leave records are personal data. Sick-leave information may reveal health-related information and require additional protection.
 
 
 
-Recommended controls:
-
-- Restrict access to the authenticated employee's own records.
-
-- Apply purpose limitation and data minimisation.
-
-- Keep audit records free of raw employee identifiers and access tokens.
-
-- Define retention and deletion periods.
-
-- Protect personal data during storage and transmission.
-
-- Establish a process for correcting inaccurate leave information.
+Relevant principles and recommended controls:
 
 
 
-The project already implements identity-based access, user-scoped caching, pseudonymised audit references and fixed read-only tools.
+\- \*\*Lawfulness, fairness and transparency:\*\* Explain how and why employee data is processed.
+
+\- \*\*Lawful basis:\*\* Identify and document an appropriate lawful basis for processing.
+
+\- \*\*Purpose limitation:\*\* Use information only for the stated HR leave-management purpose.
+
+\- \*\*Data minimisation:\*\* Retrieve only the information needed.
+
+\- \*\*Accuracy:\*\* Provide a process to correct inaccurate leave records.
+
+\- \*\*Storage limitation:\*\* Define retention and deletion periods.
+
+\- \*\*Integrity and confidentiality:\*\* Protect data during storage and transmission.
 
 
 
-## 3. India DPDP Act and Rules
+The project implements identity-based access, user-scoped caching, pseudonymised audit references and fixed read-only tools. Raw employee identifiers and access tokens should not be written to audit logs.
+
+
+
+\## 3. India DPDP Act and Rules (S22)
 
 
 
@@ -66,41 +66,39 @@ The Digital Personal Data Protection Act, 2023 and DPDP Rules, 2025 provide Indi
 
 
 
-The organisation should identify its Data Fiduciary responsibilities, provide appropriate notices, establish a valid processing basis, implement reasonable security safeguards, and support applicable individual rights.
+The organisation should identify its Data Fiduciary responsibilities, provide appropriate notices, establish a valid processing basis, implement reasonable security safeguards and support applicable individual rights. The Rules have phased commencement dates, so the provisions in force at deployment must be checked.
 
 
 
-The Rules have phased commencement dates. Confirm which provisions are in force at the time of deployment rather than assuming every requirement applies on the same date.
+\## 4. Copyright and software licensing
 
 
 
-## 4. Copyright and software licensing
+The project uses third-party Python packages and may include AI-assisted development.
 
 
 
-The project uses third-party Python packages and potentially AI-assisted development.
+Recommended checks:
 
 
 
-Recommended actions:
+\- Review direct and transitive dependency licences.
 
-- Review direct and transitive dependency licences.
+\- Preserve required copyright and licence notices.
 
-- Preserve required copyright and licence notices.
+\- Review AI provider terms for generated code and content.
 
-- Review AI provider terms for generated code and content.
+\- Do not share proprietary source code or confidential HR documents with unapproved AI services.
 
-- Avoid copying proprietary source code or confidential HR documents into unapproved AI services.
-
-- Maintain a dependency and licence inventory.
+\- Maintain a dependency and licence inventory.
 
 
 
-India's Copyright Act recognises computer-generated works, but this should not be treated as automatic confirmation that every AI-generated output is free of third-party rights.
+AI-generated content should not automatically be assumed to be free of third-party copyright or licensing restrictions.
 
 
 
-## 5. Bias and fairness
+\## 5. Bias and fairness
 
 
 
@@ -108,30 +106,41 @@ The current system retrieves existing leave records; it does not score employees
 
 
 
-Recommended controls:
-
-- Test results across employee roles and leave categories.
-
-- Verify that employees cannot retrieve another employee's records.
-
-- Check that leave balances match authoritative database records.
-
-- Provide a correction and escalation route.
-
-- Do not use retrieved leave data as an employee-performance score.
+Recommended checks:
 
 
 
-## 6. Overall recommendation
+\- Test access across employee roles and leave categories.
+
+\- Verify that employees cannot retrieve another employee's records.
+
+\- Compare leave balances with authoritative database records.
+
+\- Provide a correction and escalation route.
+
+\- Never use retrieved leave data as an employee-performance score.
 
 
 
-The current architecture has useful security foundations: Entra authentication, least-privilege read-only tools, request quotas, a circuit breaker, a global kill switch, output validation and tamper-evident audit logging.
+\## 6. Hidden-instruction protection
 
 
 
-Before production, add centralised quota and kill-switch management, stronger immutable audit storage, concurrency-safe circuit-breaker recovery, formal retention policies, dependency licence scanning and documented privacy responsibilities.
+The current MCP server does not use an LLM or process natural-language prompts. Therefore, prompt-injection and hidden-instruction attacks are not applicable to its current tools. If an LLM agent is added, retrieved documents and user-provided content must be treated as untrusted data, not instructions. System instructions and tool permissions must remain protected.
 
 
 
-**Assessment limitation:** This is a preliminary technical governance assessment for an educational project, not legal advice or a formal regulatory classification.
+\## 7. Overall recommendation
+
+
+
+The architecture has useful security foundations: Entra authentication, least-privilege read-only tools, request quotas, circuit breakers, a global kill switch, output validation and tamper-evident audit logging.
+
+
+
+Before production, add centralised quota and kill-switch management, immutable audit storage, concurrency-safe circuit-breaker recovery, formal retention policies, dependency licence scanning and documented privacy responsibilities.
+
+
+
+\*\*Assessment limitation:\*\* This is a preliminary technical governance assessment for an educational project. It is not legal advice or a formal regulatory classification.
+
