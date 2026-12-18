@@ -122,7 +122,15 @@ Recommended checks:
 
 
 
-\## 6. Hidden-instruction protection
+\## 6. Input validation
+
+
+
+A reusable text-input validator rejects non-text, empty, oversized and invalid-control-character input. The current MCP tools intentionally accept no caller-supplied text, employee ID or SQL. They use the authenticated Entra identity and fixed queries instead. The validator is tested and available for future tools that accept text input.
+
+
+
+\## 7. Hidden-instruction protection
 
 
 
@@ -130,7 +138,7 @@ The current MCP server does not use an LLM or process natural-language prompts. 
 
 
 
-\## 7. Overall recommendation
+\## 8. Overall recommendation
 
 
 
