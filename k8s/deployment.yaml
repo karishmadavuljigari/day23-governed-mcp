@@ -1,0 +1,66 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: governed-data-mcp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: governed-data-mcp
+  template:
+    metadata:
+      labels:
+        app: governed-data-mcp
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: governed-data-mcp
+          image: governed-data-mcp:day32
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8002
+              name: http
+
+          envFrom:
+            - secretRef:
+                name: day23-mcp-secrets
+
+          env:
+            - name: SNOWFLAKE_PRIVATE_KEY_PATH
+              value: /run/secrets/snowflake_private_key.p8
+
+          volumeMounts:
+            - name: snowflake-key
+              mountPath: /run/secrets
+              readOnly: true
+
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8002
+            initialDelaySeconds: 10
+            periodSeconds: 5
+
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8002
+            initialDelaySeconds: 15
+            periodSeconds: 10
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 768Mi
+
+      volumes:
+        - name: snowflake-key
+          secret:
+            secretName: day23-mcp-key
+            items:
+              - key: snowflake_private_key.p8
+                path: snowflake_private_key.p8

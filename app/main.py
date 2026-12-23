@@ -1,10 +1,11 @@
-
 import json
 import logging
 import time
 
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver import MCPServer
+from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 from app.audit import audit_query
 from app.authorization import authorize_query
@@ -32,6 +33,7 @@ from app.security import (
 
 logging.basicConfig(level=logging.INFO)
 
+
 server = MCPServer(
     name="governed-data-mcp",
     instructions=(
@@ -49,6 +51,26 @@ server = MCPServer(
         validate_token_resource=False,
     ),
 )
+
+
+# Day 32: Kubernetes health-check endpoints.
+@server.custom_route(
+    "/health/live",
+    methods=["GET"],
+    include_in_schema=False,
+)
+async def liveness_check(request: Request) -> JSONResponse:
+    return JSONResponse({"status": "alive"})
+
+
+@server.custom_route(
+    "/health/ready",
+    methods=["GET"],
+    include_in_schema=False,
+)
+async def readiness_check(request: Request) -> JSONResponse:
+    return JSONResponse({"status": "ready"})
+
 
 cache = UserScopedCache(
     ttl_seconds=settings.cache_ttl_seconds,
@@ -297,7 +319,7 @@ def get_leave_summary_databricks() -> str:
 if __name__ == "__main__":
     server.run(
         transport="streamable-http",
-        host="127.0.0.1",
+        host="0.0.0.0",
         port=8002,
         streamable_http_path="/mcp",
     )
